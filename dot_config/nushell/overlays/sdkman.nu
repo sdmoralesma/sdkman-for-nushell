@@ -4,6 +4,53 @@ use std log
 # SDKMAN Nushell Compatibility Script
 # ------------------------------------
 #
+# Completions for SDKMAN! commands
+# ------------------------------------
+
+# SDKMAN subcommands
+def sdk-subcommands [] {
+    [
+        { value: "install", description: "Install a candidate version" }
+        { value: "uninstall", description: "Uninstall a candidate version" }
+        { value: "list", description: "List available candidates or versions" }
+        { value: "use", description: "Use a candidate version in current shell" }
+        { value: "default", description: "Set the default candidate version" }
+        { value: "current", description: "Display current candidate version" }
+        { value: "upgrade", description: "Upgrade outdated candidate versions" }
+        { value: "version", description: "Display SDKMAN version" }
+        { value: "help", description: "Display help information" }
+        { value: "offline", description: "Enable or disable offline mode" }
+        { value: "selfupdate", description: "Update SDKMAN itself" }
+        { value: "update", description: "Refresh candidate metadata" }
+        { value: "flush", description: "Flush SDKMAN local state" }
+        { value: "home", description: "Display candidate home directory" }
+        { value: "env", description: "Manage .sdkmanrc environments" }
+        { value: "config", description: "Edit SDKMAN configuration" }
+    ]
+}
+
+# Get list of available candidates
+def sdk-candidates [] {
+    if ($env.SDKMAN_CANDIDATES_CSV? | is-not-empty) {
+        $env.SDKMAN_CANDIDATES_CSV | split row "," | each { |c| { value: $c, description: $c } }
+    } else {
+        []
+    }
+}
+
+# Get installed versions for a candidate
+def sdk-versions [candidate: string] {
+    let candidates_dir = ($env.SDKMAN_CANDIDATES_DIR? | default ($env.SDKMAN_DIR | path join "candidates"))
+    let candidate_path = ($candidates_dir | path join $candidate)
+    if ($candidate_path | path exists) {
+        ls $candidate_path | get name | path basename | each { |v| { value: $v, description: $"Installed version: ($v)" } }
+    } else {
+        []
+    }
+}
+
+# ------------------------------------
+#
 # Makes command and binaries from SDKMAN! available in nushell.
 # Delegates to bash for the `sdk` command.
 #
@@ -161,7 +208,12 @@ def is_sdkman_installed [] {
 # Wrapper function for SDKMAN! ------------------------------------------------
 
 # Check if SDKMAN is installed and if not, prompt for installation
-export def --env sdk [...args] {
+export def --env sdk [
+    subcommand?: string@sdk-subcommands  # SDKMAN subcommand
+    candidate?: string@sdk-candidates     # SDK candidate (java, gradle, etc.)
+    ...rest: string                       # Additional arguments (version, path, etc.)
+] {
+    let args = if ($subcommand | is-empty) { [] } else if ($candidate | is-empty) { [$subcommand] } else { [$subcommand $candidate] ++ $rest }
     log debug $"Verifying sdkman is installed ..."
     if (not (is_sdkman_installed)) {
         error make {msg: "NO SDKMAN installation found!"}

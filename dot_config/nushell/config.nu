@@ -17,5 +17,4 @@ $env.SDKMAN_DIR = (brew --prefix sdkman-cli | path parse | path join 'libexec')
 # -----------------------------------------------------------------------------
 
 # SDKMAN
-const sdkman = ($nu.default-config-dir | path join 'overlays' | path join 'sdkman.nu')
-overlay use $sdkman
+overlay use ($nu.default-config-dir + "/overlays/sdkman.nu")
